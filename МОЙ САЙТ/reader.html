@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Чтение комикса - ComicReader</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .reader-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px 0;
+        }
+        .comic-page {
+            max-width: 100%;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            margin-bottom: 20px;
+        }
+        .reader-controls {
+            position: sticky;
+            bottom: 20px;
+            background: rgba(37, 37, 37, 0.9);
+            padding: 15px 30px;
+            border-radius: 50px;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            backdrop-filter: blur(5px);
+            border: 1px solid #e74c3c;
+        }
+        .btn {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            text-decoration: none;
+        }
+        .btn:hover {
+            background: #c0392b;
+        }
+        .page-info {
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <nav class="container">
+            <div class="logo"><a href="index.html" style="text-decoration: none; color: inherit;">Comic<span>Reader</span></a></div>
+            <div class="comic-title">Название комикса - Глава 1</div>
+            <a href="index.html" class="btn">Назад в каталог</a>
+        </nav>
+    </header>
+
+    <main class="container reader-container">
+        <img src="https://via.placeholder.com/800x1200?text=Страница+1" alt="Страница комикса" class="comic-page" id="comicImage">
+        
+        <div class="reader-controls">
+            <button class="btn" onclick="prevPage()">Назад</button>
+            <span class="page-info">Страница <span id="pageNum">1</span> / 10</span>
+            <button class="btn" onclick="nextPage()">Вперед</button>
+        </div>
+    </main>
+
+    <script>
+        let currentPage = 1;
+        const totalPages = 10;
+        const imgElement = document.getElementById('comicImage');
+        const pageNumDisplay = document.getElementById('pageNum');
+
+        function updatePage() {
+            imgElement.src = `https://via.placeholder.com/800x1200?text=Страница+${currentPage}`;
+            pageNumDisplay.innerText = currentPage;
+            window.scrollTo(0, 0);
+        }
+
+        function nextPage() {
+            if (currentPage < totalPages) {
+                currentPage++;
+                updatePage();
+            }
+        }
+
+        function prevPage() {
+            if (currentPage > 1) {
+                currentPage--;
+                updatePage();
+            }
+        }
+
+        // Управление стрелками клавиатуры
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextPage();
+            if (e.key === 'ArrowLeft') prevPage();
+        });
+    </script>
+</body>
+</html>

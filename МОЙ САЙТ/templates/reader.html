@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ comic.title }} - KoK</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .reader-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px 0;
+        }
+        .comic-page {
+            max-width: 100%;
+            box-shadow: 0 0 30px rgba(0,0,0,0.7);
+            margin-bottom: 20px;
+            border-radius: 8px;
+        }
+        .reader-controls {
+            position: sticky;
+            bottom: 20px;
+            background: rgba(20, 20, 20, 0.9);
+            padding: 12px 25px;
+            border-radius: 50px;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(231, 76, 60, 0.4);
+            z-index: 100;
+        }
+        .comment-box {
+            background: #151515;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            border: 1px solid #222;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <nav class="container">
+            <div class="logo"><a href="{{ url_for('index') }}" style="text-decoration: none; color: inherit;">Ko<span>K</span></a></div>
+            <ul class="nav-links">
+                <li><a href="{{ url_for('index') }}">Главная</a></li>
+                {% if current_user.is_authenticated %}
+                    <li class="dropdown">
+                        <a href="#" class="dropbtn" style="color: #e74c3c;">Личный кабинет ▾</a>
+                        <div class="dropdown-content">
+                            <a href="{{ url_for('profile', username=current_user.username) }}">Мой профиль</a>
+                            <a href="{{ url_for('upload') }}">Опубликовать</a>
+                            <hr style="border: 0; border-top: 1px solid #333; margin: 5px 0;">
+                            <a href="{{ url_for('logout') }}" style="color: #ff4d4d;">Выйти</a>
+                        </div>
+                    </li>
+                {% else %}
+                    <li><a href="{{ url_for('login') }}">Войти</a></li>
+                {% endif %}
+            </ul>
+        </nav>
+    </header>
+
+    <main class="container reader-container">
+        <img src="" alt="Страница комикса" class="comic-page" id="comicImage">
+        
+        <div class="reader-controls">
+            <button class="btn" onclick="prevPage()">Назад</button>
+            <span class="page-info">Страница <span id="pageNum">1</span> / <span id="totalNum">1</span></span>
+            <button class="btn" onclick="nextPage()">Вперед</button>
+        </div>
+
+        <section style="width: 100%; max-width: 800px; margin-top: 60px; text-align: left;">
+            <h2 style="margin-bottom: 30px; border-left: 5px solid #e74c3c; padding-left: 15px;">Комментарии ({{ comic.comments | length }})</h2>
+            
+            {% if current_user.is_authenticated %}
+            <form action="{{ url_for('add_comment', comic_id=comic.id) }}" method="POST" style="margin-bottom: 40px;">
+                <textarea name="content" style="width: 100%; height: 120px; background: #151515; border: 1px solid #333; color: white; padding: 15px; border-radius: 12px; margin-bottom: 15px; font-family: inherit;" placeholder="Напишите, что вы думаете о комиксе..." required></textarea>
+                <button type="submit" class="btn">Отправить комментарий</button>
+            </form>
+            {% else %}
+            <div class="comment-box" style="text-align: center;">
+                <p>Хотите оставить комментарий? <a href="{{ url_for('login') }}" style="color: #e74c3c; text-decoration: none; font-weight: bold;">Войдите</a> в аккаунт.</p>
+            </div>
+            {% endif %}
+
+            <div class="comments-list">
+                {% for comment in comic.comments | sort(attribute='created_at', reverse=True) %}
+                <div class="comment-box">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                        <a href="{{ url_for('profile', username=comment.user.username) }}" style="color: #e74c3c; text-decoration: none; font-weight: bold;">{{ comment.user.username }}{% if comment.user.is_verified %} <span style="color: #3498db;">✔</span>{% endif %}</a>
+                        <span style="font-size: 0.8rem; color: #555;">{{ comment.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
+                    </div>
+                    <p style="color: #ccc; line-height: 1.5;">{{ comment.content }}</p>
+                </div>
+                {% endfor %}
+                {% if not comic.comments %}
+                <p style="text-align: center; color: #555; padding: 40px;">Пока нет комментариев. Будьте первым!</p>
+                {% endif %}
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const pages = [
+            {% for page in comic.pages %}
+                "{{ url_for('uploaded_file', filename=page.image_path) }}",
+            {% endfor %}
+        ];
+
+        let currentPage = 0;
+        const totalPages = pages.length;
+        const imgElement = document.getElementById('comicImage');
+        const pageNumDisplay = document.getElementById('pageNum');
+        const totalNumDisplay = document.getElementById('totalNum');
+
+        function updatePage() {
+            if (totalPages > 0 && pages[currentPage]) {
+                imgElement.src = pages[currentPage];
+                pageNumDisplay.innerText = currentPage + 1;
+                totalNumDisplay.innerText = totalPages;
+                window.scrollTo(0, 0);
+            } else {
+                imgElement.style.display = 'none';
+                document.querySelector('.page-info').innerText = "В этом комиксе пока нет страниц";
+            }
+        }
+
+        function nextPage() {
+            if (currentPage < totalPages - 1) {
+                currentPage++;
+                updatePage();
+            }
+        }
+
+        function prevPage() {
+            if (currentPage > 0) {
+                currentPage--;
+                updatePage();
+            }
+        }
+
+        // Инициализация
+        updatePage();
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextPage();
+            if (e.key === 'ArrowLeft') prevPage();
+        });
+    </script>
+</body>
+</html>

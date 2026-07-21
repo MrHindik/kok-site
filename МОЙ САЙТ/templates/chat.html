@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Чат с {{ recipient.username }} - ComicReader</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .chat-container {
+            height: 500px;
+            background: #151515;
+            {% if current_user.chat_bg_path %}
+            background-image: linear-gradient(rgba(21, 21, 21, 0.8), rgba(21, 21, 21, 0.8)), url('{{ url_for('uploaded_file', filename=current_user.chat_bg_path) }}');
+            background-size: cover;
+            background-position: center;
+            {% endif %}
+            border-radius: 15px;
+            border: 1px solid #222;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .messages-area {
+            flex-grow: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .message {
+            max-width: 70%;
+            padding: 10px 15px;
+            border-radius: 15px;
+            font-size: 0.9rem;
+        }
+        .sent {
+            align-self: flex-end;
+            background: #e74c3c;
+            color: white;
+            border-bottom-right-radius: 2px;
+        }
+        .received {
+            align-self: flex-start;
+            background: #222;
+            color: #eee;
+            border-bottom-left-radius: 2px;
+        }
+        .chat-input {
+            padding: 20px;
+            background: #1a1a1a;
+            border-top: 1px solid #222;
+            display: flex;
+            gap: 10px;
+        }
+    </style>
+</head>
+<body>
+    <main class="container">
+        <div class="main-layout">
+            <aside class="sidebar">
+                <div class="logo" style="margin-bottom: 30px; padding: 0 15px;"><a href="{{ url_for('index') }}" style="text-decoration: none; color: inherit;">Comic<span>Reader</span></a></div>
+                <ul class="sidebar-menu">
+                    <li><a href="{{ url_for('index') }}"><span class="sidebar-icon">🏠</span> Главная</a></li>
+                    <li><a href="{{ url_for('messages') }}" class="active"><span class="sidebar-icon">✉️</span> Сообщения</a></li>
+                </ul>
+            </aside>
+
+            <div class="content-area">
+                <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 20px;">
+                    <a href="{{ url_for('messages') }}" style="color: #e74c3c; text-decoration: none;">← Назад</a>
+                    <a href="{{ url_for('profile', username=recipient.username) }}" style="display: flex; align-items: center; gap: 10px; text-decoration: none;">
+                        <div style="width: 40px; height: 40px; border-radius: 50%; background: #e74c3c; overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                            {% if recipient.avatar_path != 'default_avatar.png' %}
+                                <img src="{{ url_for('uploaded_file', filename=recipient.avatar_path) }}" style="width: 100%; height: 100%; object-fit: cover;">
+                            {% else %}
+                                <span style="font-weight: bold; color: white;">{{ recipient.username[0] | upper }}</span>
+                            {% endif %}
+                        </div>
+                        <h2 style="margin: 0; color: white; font-size: 1.2rem;">{{ recipient.username }}</h2>
+                    </a>
+                </div>
+
+                <div class="chat-container">
+                    <div class="messages-area" id="messagesArea">
+                        {% for msg in messages %}
+                        <div class="message {% if msg.sender_id == current_user.id %}sent{% else %}received{% endif %}">
+                            {{ msg.content }}
+                            <div style="font-size: 0.6rem; opacity: 0.6; margin-top: 5px; text-align: right;">{{ msg.created_at.strftime('%H:%M') }}</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <form class="chat-input" method="POST">
+                        <input type="text" name="content" placeholder="Напишите сообщение..." style="flex-grow: 1; background: #0a0a0a; border: 1px solid #333; color: white; padding: 10px 15px; border-radius: 10px; outline: none;" required autofocus>
+                        <button type="submit" class="btn">Отправить</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </main>
+    <script>
+        const area = document.getElementById('messagesArea');
+        const username = "{{ recipient.username }}";
+        let lastMessageCount = {{ messages | length }};
+
+        function scrollDown() {
+            area.scrollTop = area.scrollHeight;
+        }
+
+        async function fetchMessages() {
+            try {
+                const response = await fetch(`/api/messages/${username}`);
+                const data = await response.json();
+                
+                if (data.messages.length > lastMessageCount) {
+                    area.innerHTML = data.messages.map(msg => `
+                        <div class="message ${msg.sent ? 'sent' : 'received'}">
+                            ${msg.content}
+                            <div style="font-size: 0.6rem; opacity: 0.6; margin-top: 5px; text-align: right;">${msg.time}</div>
+                        </div>
+                    `).join('');
+                    lastMessageCount = data.messages.length;
+                    scrollDown();
+                }
+            } catch (e) { console.error("Ошибка обновления чата", e); }
+        }
+
+        // Опрос сервера каждые 3 секунды
+        setInterval(fetchMessages, 3000);
+        
+        // Инициализация
+        scrollDown();
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextPage();
+            if (e.key === 'ArrowLeft') prevPage();
+        });
+    </script>
+</body>
+</html>

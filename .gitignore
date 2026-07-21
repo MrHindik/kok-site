@@ -1,0 +1,16 @@
+venv/
+__pycache__/
+*.pyc
+.env
+instance/
+*.db
+build/
+dist/
+*.spec
+ffmpeg-8.1.1/
+bot.py
+KoK_App.spec
+сайт
+ СТ/
+instance/
+

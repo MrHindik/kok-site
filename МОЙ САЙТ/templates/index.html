@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KoK - Читать комиксы онлайн</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <link rel="icon" type="image/png" href="https://img.icons8.com/fluency/48/comic-book.png">
+    <meta name="theme-color" content="#e74c3c">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="format-detection" content="telephone=no">
+</head>
+<body>
+    <main class="container">
+        <div class="main-layout">
+            <!-- Боковое меню (Sidebar) -->
+            <aside class="sidebar">
+                <div class="logo" style="margin-bottom: 30px; padding: 0 15px;"><a href="{{ url_for('index') }}" style="text-decoration: none; color: inherit;">Ko<span>K</span></a></div>
+                
+                <div class="search-bar" style="margin-bottom: 20px; padding: 0 15px;">
+                    <form action="{{ url_for('index') }}" method="GET">
+                        <input type="text" name="query" placeholder="Поиск..." value="{{ query or '' }}" style="width: 100%; padding: 8px 12px; border-radius: 8px; background: #1a1a1a; border: 1px solid #333; color: white; font-size: 0.85rem;">
+                    </form>
+                </div>
+
+                <ul class="sidebar-menu">
+                    <li><a href="{{ url_for('index') }}" class="active"><span class="sidebar-icon">🏠</span> Главная</a></li>
+                    {% if current_user.is_authenticated %}
+                        <li><a href="{{ url_for('feed') }}"><span class="sidebar-icon">📰</span> Лента</a></li>
+                        <li><a href="{{ url_for('messages') }}"><span class="sidebar-icon">✉️</span> Сообщения {% if unread_count > 0 %}<span style="background: #e74c3c; color: white; padding: 2px 6px; border-radius: 10px; font-size: 0.7rem; margin-left: 5px;">{{ unread_count }}</span>{% endif %}</a></li>
+                        <li><a href="{{ url_for('profile', username=current_user.username) }}"><span class="sidebar-icon">👤</span> Мой профиль</a></li>
+                        <li><a href="{{ url_for('upload') }}"><span class="sidebar-icon">➕</span> Опубликовать</a></li>
+                        <li><a href="{{ url_for('settings') }}"><span class="sidebar-icon">⚙️</span> Настройки</a></li>
+                    {% endif %}
+                    <hr style="border: 0; border-top: 1px solid #222; margin: 10px 0;">
+                    <li style="padding: 10px 15px; font-size: 0.75rem; color: #555; text-transform: uppercase;">Жанры</li>
+                    <li><a href="{{ url_for('index', query='Экшен') }}">🔥 Экшен</a></li>
+                    <li><a href="{{ url_for('index', query='Фэнтези') }}">🧙 Фэнтези</a></li>
+                    <li><a href="{{ url_for('index', query='Комедия') }}">😂 Комедия</a></li>
+                    <li><a href="{{ url_for('index', query='Драма') }}">🎭 Драма</a></li>
+                </ul>
+                
+                {% if not current_user.is_authenticated %}
+                <div style="margin-top: 30px; padding: 0 15px;">
+                    <a href="{{ url_for('login') }}" class="btn" style="width: 100%; margin-bottom: 10px; text-align: center;">Войти</a>
+                    <a href="{{ url_for('register') }}" class="btn" style="width: 100%; background: #333; text-align: center;">Регистрация</a>
+                </div>
+                {% else %}
+                <div style="margin-top: 30px; padding: 0 15px;">
+                    <a href="{{ url_for('logout') }}" style="color: #555; text-decoration: none; font-size: 0.85rem; display: block; text-align: center;">Выйти из аккаунта</a>
+                </div>
+                {% endif %}
+            </aside>
+
+            <!-- Основной контент -->
+            <div class="content-area">
+                <section class="comic-grid" style="padding-top: 0;">
+                    {% if query %}
+                        <h2>Результаты поиска для "{{ query }}"</h2>
+                    {% else %}
+                        <h2>Каталог комиксов</h2>
+                    {% endif %}
+
+                    {% if authors %}
+                        <div class="authors-list" style="margin-bottom: 40px;">
+                            <h3>Найденные авторы:</h3>
+                            <div style="display: flex; gap: 15px; margin-top: 15px;">
+                                {% for author in authors %}
+                                    <a href="{{ url_for('profile', username=author.username) }}" class="btn" style="background: #333;">{{ author.username }}</a>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    {% endif %}
+
+                    <div class="grid">
+                        {% if comics %}
+                            {% for comic in comics %}
+                            <a href="{{ url_for('reader', comic_id=comic.id) }}" class="comic-card" style="text-decoration: none; color: inherit;">
+                                <div class="comic-cover">
+                                    <img src="{{ url_for('uploaded_file', filename=comic.cover_path) }}" alt="{{ comic.title }}">
+                                    <div style="position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.6); padding: 5px 10px; border-radius: 20px; display: flex; align-items: center; gap: 5px;">
+                                        <span style="color: #e74c3c;">❤</span>
+                                        <span style="font-size: 0.8rem; font-weight: bold;">{{ comic.likes | length }}</span>
+                                    </div>
+                                </div>
+                                <div class="comic-info">
+                                    <span style="background: rgba(231, 76, 60, 0.2); color: #e74c3c; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: bold; text-transform: uppercase; margin-bottom: 5px; display: inline-block;">{{ comic.genre or 'Разное' }}</span>
+                                    <h3>{{ comic.title }}</h3>
+                                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 5px;">
+                                        <div style="width: 24px; height: 24px; border-radius: 50%; background: #e74c3c; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 0.7rem;">
+                                            {% if comic.author.avatar_path != 'default_avatar.png' %}
+                                                <img src="{{ url_for('uploaded_file', filename=comic.author.avatar_path) }}" style="width: 100%; height: 100%; object-fit: cover;">
+                                            {% else %}
+                                                <span style="color: white; font-weight: bold;">{{ comic.author.username[0] | upper }}</span>
+                                            {% endif %}
+                                        </div>
+                                        <p style="margin: 0;">Автор: <a href="{{ url_for('profile', username=comic.author.username) }}" style="color: #888; text-decoration: none;">{{ comic.author.username }}{% if comic.author.is_verified %} <span style="color: #3498db;">✔</span>{% endif %}</a></p>
+                                    </div>
+                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
+                                        <p style="font-size: 0.75rem; color: #555;">{{ comic.created_at.strftime('%d.%m.%Y') if comic.created_at else '' }}</p>
+                                        <object><a href="{{ url_for('like_comic', comic_id=comic.id) }}" style="text-decoration: none; font-size: 1.2rem;">{% if current_user.is_authenticated and comic.likes|selectattr('user_id', 'equalto', current_user.id)|list %}❤️{% else %}🤍{% endif %}</a></object>
+                                    </div>
+                                </div>
+                            </a>
+                            {% endfor %}
+                        {% else %}
+                            <div style="grid-column: 1/-1; text-align: center; padding: 50px;">
+                                <p>Комиксов пока нет. Будь первым, кто опубликует!</p>
+                                <br>
+                                <a href="{{ url_for('upload') }}" class="btn" style="background: #e74c3c; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">Опубликовать комикс</a>
+                            </div>
+                        {% endif %}
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>&copy; 2024 KoK. Все права защищены.</p>
+        </div>
+    </footer>
+</body>
+</html>

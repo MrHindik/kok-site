@@ -1,0 +1,43 @@
+<div class="post-card" id="post-{{ post.id }}">
+    <div class="post-header">
+        <a href="{{ url_for('profile', username=post.author.username) }}" class="post-avatar">
+            {% if post.author.avatar_path != 'default_avatar.png' %}
+                <img src="{{ url_for('uploaded_file', filename=post.author.avatar_path) }}" alt="">
+            {% else %}
+                <span>{{ post.author.username[0] | upper }}</span>
+            {% endif %}
+        </a>
+        <div>
+            <a href="{{ url_for('profile', username=post.author.username) }}" class="post-author-name">
+                {{ post.author.username }}{% if post.author.is_verified %} <span class="verified-badge">✔</span>{% endif %}
+            </a>
+            <div class="post-time">{{ post.created_at.strftime('%d.%m.%Y %H:%M') }}</div>
+        </div>
+    </div>
+
+    <div class="post-content">{{ post.content }}</div>
+
+    {% if post.image_path %}
+        <img src="{{ url_for('uploaded_file', filename=post.image_path) }}" class="post-image" onclick="openLightbox(this.src)" alt="">
+    {% endif %}
+
+    <div class="post-actions">
+        <button class="post-action-btn{% if current_user.is_authenticated and post.likes|selectattr('user_id', 'equalto', current_user.id)|list %} liked{% endif %}" onclick="likePost({{ post.id }}, this)">
+            <span class="icon">{% if current_user.is_authenticated and post.likes|selectattr('user_id', 'equalto', current_user.id)|list %}❤️{% else %}🤍{% endif %}</span>
+            <span class="count">{{ post.likes | length }}</span>
+        </button>
+        <button class="post-action-btn" onclick="toggleComments({{ post.id }}, this)" data-comment-post="{{ post.id }}">
+            <span class="icon">💬</span>
+            <span class="count">{{ post.comments | length }}</span>
+        </button>
+    </div>
+
+    <div class="comments-section" id="comments-{{ post.id }}">
+        <div class="comments-list"></div>
+        <div class="comments-loading" style="display:none;">Загрузка комментариев...</div>
+        <form class="comment-form" onsubmit="event.preventDefault(); submitComment({{ post.id }}, this.querySelector('input'))">
+            <input type="text" placeholder="Написать комментарий..." autocomplete="off">
+            <button type="submit">→</button>
+        </form>
+    </div>
+</div>

@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Лента новостей - KoK</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <link rel="icon" type="image/png" href="https://img.icons8.com/fluency/48/comic-book.png">
+</head>
+<body>
+<header>
+    <nav class="container">
+        <div class="logo"><a href="{{ url_for('index') }}" style="text-decoration: none; color: inherit;">Ko<span>K</span></a></div>
+        <ul class="nav-links">
+            <li><a href="{{ url_for('index') }}">Главная</a></li>
+            <li><a href="{{ url_for('feed') }}" style="color: #e74c3c;">Лента</a></li>
+            <li><a href="{{ url_for('messages') }}">Сообщения{% if unread_count > 0 %} <span class="unread-badge">{{ unread_count }}</span>{% endif %}</a></li>
+            <li class="dropdown">
+                <a href="#" class="dropbtn">👤 {{ current_user.username }} ▾</a>
+                <div class="dropdown-content">
+                    <a href="{{ url_for('profile', username=current_user.username) }}">Мой профиль</a>
+                    <a href="{{ url_for('settings') }}">Настройки</a>
+                    <a href="{{ url_for('upload') }}">Опубликовать</a>
+                    <hr style="border: 0; border-top: 1px solid #333; margin: 5px 0;">
+                    <a href="{{ url_for('logout') }}" style="color: #ff4d4d;">Выйти</a>
+                </div>
+            </li>
+        </ul>
+    </nav>
+</header>
+
+<main class="container" style="max-width: 680px; margin-top: 40px;">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 30px;">
+        <h1>📰 Лента новостей</h1>
+        <button class="btn" onclick="document.querySelector('.create-post-area textarea').focus();" style="padding: 8px 20px;">+ Новый пост</button>
+    </div>
+
+    <!-- Форма создания поста -->
+    <div class="card p-20 mb-30 create-post-area">
+        <form action="{{ url_for('create_post') }}" method="POST" enctype="multipart/form-data">
+            <textarea name="content" style="width: 100%; height: 100px; background: #0a0a0a; border: 1px solid #333; color: white; padding: 15px; border-radius: 10px; margin-bottom: 15px; font-family: inherit; resize: vertical;" placeholder="Что нового в работе над комиксом? 📝" required></textarea>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <label style="cursor: pointer; display: flex; align-items: center; gap: 8px; color: #888; font-size: 0.9rem;">
+                    <span style="font-size: 1.3rem;">🖼</span> Прикрепить изображение
+                    <input type="file" name="image" accept="image/*" style="display: none;" onchange="this.previousElementSibling.previousElementSibling.textContent='✅ '+this.files[0].name">
+                </label>
+                <button type="submit" class="btn">Опубликовать</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Индикатор новых постов -->
+    <div class="new-posts-indicator" id="newPostsIndicator" style="display:none;" onclick="location.reload()">
+        📢 Появились новые посты! Нажмите, чтобы обновить
+    </div>
+
+    <!-- Список постов -->
+    <div id="postsContainer" class="posts-list">
+        {% for post in posts %}
+        {% include 'post_card.html' %}
+        {% else %}
+        <div style="text-align: center; padding: 60px 20px; color: #555;">
+            <div style="font-size: 4rem; margin-bottom: 20px;">📭</div>
+            <h2 style="color: #888; margin-bottom: 10px;">В ленте пока пусто</h2>
+            <p>Подпишитесь на авторов, чтобы видеть их обновления!</p>
+            <br>
+            <a href="{{ url_for('index') }}" class="btn">Найти авторов</a>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Индикатор загрузки -->
+    <div id="loadMore" style="text-align: center; padding: 30px; display: none;">
+        <div style="display: inline-block; width: 30px; height: 30px; border: 3px solid #333; border-top: 3px solid #e74c3c; border-radius: 50%; animation: spin 0.8s linear infinite;"></div>
+        <p class="text-muted text-sm" style="margin-top: 10px;">Загрузка...</p>
+    </div>
+
+    <style>
+        @keyframes spin { to { transform: rotate(360deg); }}
+        .unread-badge { background: #e74c3c; color: white; padding: 1px 6px; border-radius: 10px; font-size: 0.7rem; margin-left: 3px; }
+    </style>
+</main>
+
+<!-- Lightbox -->
+<div class="lightbox-overlay" id="lightbox" onclick="closeLightbox()">
+    <button class="lightbox-close" onclick="closeLightbox()">&times;</button>
+    <img id="lightboxImg" src="" alt="">
+</div>
+
+<!-- Toast контейнер -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ===== Лайки через AJAX =====
+function likePost(postId, btn) {
+    fetch('/api/like_post/' + postId, { method: 'POST' })
+        .then(r => r.json())
+        .then(data => {
+            btn.classList.toggle('liked', data.liked);
+            btn.querySelector('.icon').textContent = data.liked ? '❤️' : '🤍';
+            btn.querySelector('.count').textContent = data.count;
+            showToast(data.liked ? '❤️ Лайк добавлен' : '💔 Лайк убран', data.liked ? 'info' : '');
+        })
+        .catch(() => showToast('Ошибка :(', 'error'));
+}
+
+// ===== Комментарии =====
+function toggleComments(postId, btn) {
+    const section = document.getElementById('comments-' + postId);
+    const isOpen = section.classList.contains('open');
+    section.classList.toggle('open');
+    if (!isOpen && !section.dataset.loaded) {
+        section.dataset.loaded = '1';
+        section.querySelector('.comments-loading').style.display = 'block';
+        fetch('/api/comments/' + postId)
+            .then(r => r.json())
+            .then(data => {
+                section.querySelector('.comments-loading').style.display = 'none';
+                const list = section.querySelector('.comments-list');
+                list.innerHTML = data.comments.map(c => renderComment(c)).join('');
+            });
+    }
+    btn.classList.toggle('commented', section.classList.contains('open'));
+}
+
+function submitComment(postId, input) {
+    const content = input.value.trim();
+    if (!content) return;
+    const formData = new FormData();
+    formData.append('content', content);
+    fetch('/api/comment_post/' + postId, { method: 'POST', body: formData })
+        .then(r => r.json())
+        .then(data => {
+            if (data.error) { showToast(data.error, 'error'); return; }
+            const section = document.getElementById('comments-' + postId);
+            section.classList.add('open');
+            section.dataset.loaded = '1';
+            const list = section.querySelector('.comments-list');
+            list.insertAdjacentHTML('beforeend', renderComment(data));
+            input.value = '';
+            showToast('💬 Комментарий добавлен', 'success');
+            // Обновляем счётчик
+            const countEl = document.querySelector(`.post-action-btn[data-comment-post="${postId}"] .count`);
+            if (countEl) countEl.textContent = parseInt(countEl.textContent || '0') + 1;
+        })
+        .catch(() => showToast('Ошибка отправки комментария', 'error'));
+}
+
+function renderComment(c) {
+    return `<div class="comment-item">
+        <a href="/user/${c.author}" class="comment-avatar">
+            ${c.author_avatar !== 'default_avatar.png'
+                ? `<img src="/uploads/${encodeURIComponent(c.author_avatar)}" alt="">`
+                : `<span>${c.author[0].toUpperCase()}</span>`}
+        </a>
+        <div class="comment-body">
+            <a href="/user/${c.author}" class="comment-author">${c.author}${c.is_verified ? ' <span style="color:#3498db">✔</span>' : ''}</a>
+            <div class="comment-text">${c.content}</div>
+            <div class="comment-time">${c.time}</div>
+        </div>
+    </div>`;
+}
+
+// ===== Lightbox =====
+function openLightbox(src) {
+    document.getElementById('lightbox').classList.add('open');
+    document.getElementById('lightboxImg').src = src;
+}
+function closeLightbox() {
+    document.getElementById('lightbox').classList.remove('open');
+}
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeLightbox();
+});
+
+// ===== Toast уведомления =====
+function showToast(message, type) {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = 'toast ' + (type || 'info');
+    toast.textContent = message;
+    container.appendChild(toast);
+    setTimeout(() => {
+        toast.style.animation = 'toastOut 0.3s ease forwards';
+        setTimeout(() => toast.remove(), 300);
+    }, 2500);
+}
+
+// ===== Infinite scroll =====
+let page = 1;
+let loading = false;
+let hasMore = true;
+
+window.addEventListener('scroll', function() {
+    if (loading || !hasMore) return;
+    const scrollBottom = window.innerHeight + window.scrollY;
+    const docHeight = document.documentElement.scrollHeight;
+    if (scrollBottom >= docHeight - 400) {
+        loading = true;
+        document.getElementById('loadMore').style.display = 'block';
+        page++;
+        fetch('/api/feed?page=' + page)
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById('loadMore').style.display = 'none';
+                loading = false;
+                hasMore = data.has_more;
+                const container = document.getElementById('postsContainer');
+                // Убираем заглушку, если она есть
+                const emptyMsg = container.querySelector('.empty-feed-msg');
+                if (emptyMsg) emptyMsg.remove();
+                data.posts.forEach(p => {
+                    const div = document.createElement('div');
+                    div.className = 'post-card new';
+                    div.innerHTML = buildPostHTML(p);
+                    container.appendChild(div);
+                });
+            })
+            .catch(() => {
+                document.getElementById('loadMore').style.display = 'none';
+                loading = false;
+            });
+    }
+});
+
+function buildPostHTML(p) {
+    const avatarHtml = p.author_avatar !== 'default_avatar.png'
+        ? `<img src="/uploads/${encodeURIComponent(p.author_avatar)}" alt="">`
+        : `<span>${p.author[0].toUpperCase()}</span>`;
+    const verifiedHtml = p.is_verified ? ' <span class="verified-badge">✔</span>' : '';
+    const likedClass = p.liked_by_me ? ' liked' : '';
+    const imgHtml = p.image_path
+        ? `<img src="/uploads/${encodeURIComponent(p.image_path)}" class="post-image" onclick="openLightbox(this.src)" alt="">`
+        : '';
+    return `<div class="post-header">
+        <a href="/user/${p.author}" class="post-avatar">${avatarHtml}</a>
+        <div>
+            <a href="/user/${p.author}" class="post-author-name">${p.author}${verifiedHtml}</a>
+            <div class="post-time">${p.created_at}</div>
+        </div>
+    </div>
+    <div class="post-content">${p.content}</div>
+    ${imgHtml}
+    <div class="post-actions">
+        <button class="post-action-btn${likedClass}" onclick="likePost(${p.id}, this)">
+            <span class="icon">${p.liked_by_me ? '❤️' : '🤍'}</span>
+            <span class="count">${p.likes_count}</span>
+        </button>
+        <button class="post-action-btn" onclick="toggleComments(${p.id}, this)" data-comment-post="${p.id}">
+            <span class="icon">💬</span>
+            <span class="count">${p.comments_count}</span>
+        </button>
+    </div>
+    <div class="comments-section" id="comments-${p.id}">
+        <div class="comments-list"></div>
+        <div class="comments-loading" style="display:none;">Загрузка комментариев...</div>
+        <form class="comment-form" onsubmit="event.preventDefault(); submitComment(${p.id}, this.querySelector('input'))">
+            <input type="text" placeholder="Написать комментарий..." autocomplete="off">
+            <button type="submit">→</button>
+        </form>
+    </div>`;
+}
+</script>
+
+<footer>
+    <div class="container">
+        <p>&copy; 2024 KoK. Все права защищены.</p>
+    </div>
+</footer>
+</body>
+</html>

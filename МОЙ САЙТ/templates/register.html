@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Регистрация - KoK</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .auth-form {
+            max-width: 400px;
+            margin: 100px auto;
+            background: #252525;
+            padding: 30px;
+            border-radius: 10px;
+            border: 1px solid #e74c3c;
+        }
+        .auth-form h2 { margin-bottom: 20px; text-align: center; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; }
+        .form-group input {
+            width: 100%;
+            padding: 10px;
+            background: #333;
+            border: 1px solid #444;
+            color: white;
+            border-radius: 5px;
+        }
+        .auth-btn {
+            width: 100%;
+            padding: 10px;
+            background: #e74c3c;
+            border: none;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .auth-link { display: block; text-align: center; margin-top: 15px; color: #aaa; text-decoration: none; }
+    </style>
+</head>
+<body>
+    <div class="auth-form">
+        <h2>Регистрация</h2>
+        <form method="POST">
+            <div class="form-group">
+                <label>Имя пользователя</label>
+                <input type="text" name="username" required>
+            </div>
+            <div class="form-group">
+                <label>Электронная почта</label>
+                <input type="email" name="email" required>
+            </div>
+            <div class="form-group">
+                <label>Пароль</label>
+                <input type="password" name="password" required>
+            </div>
+            <button type="submit" class="auth-btn">Создать аккаунт</button>
+        </form>
+        <a href="{{ url_for('login') }}" class="auth-link">Уже есть аккаунт? Войти</a>
+    </div>
+</body>
+</html>
